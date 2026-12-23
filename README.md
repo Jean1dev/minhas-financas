@@ -43,6 +43,6 @@ O workflow usa o secret `DATABASE_URL` do environment `production`. O deploy do 
 
 | Nome | Uso |
 |---|---|
-| `DATABASE_URL` | Conexão com o Postgres |
+| `DATABASE_URL` | Conexão com o Postgres. Na Clever Cloud, termine com `?sslmode=no-verify`: criptografa a conexão e aceita o certificado próprio deles |
 | `BETTER_AUTH_SECRET` | Assina as sessões; valor aleatório e secreto |
 | `BETTER_AUTH_URL` | Endereço público do app |
