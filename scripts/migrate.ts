@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
+import { migrateOptions } from "../src/db/migrate-options";
 
 config({ path: ".env.local", quiet: true });
 
@@ -14,7 +15,7 @@ async function main() {
   });
   try {
     await client.connect();
-    await migrate(drizzle(client), { migrationsFolder: "drizzle" });
+    await migrate(drizzle(client), migrateOptions);
     console.log("Migrations aplicadas.");
   } finally {
     await client.end().catch(() => {});

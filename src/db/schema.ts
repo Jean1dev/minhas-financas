@@ -7,13 +7,15 @@ import {
   foreignKey,
   index,
   integer,
-  pgEnum,
-  pgTable,
+  pgSchema,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+
+/** Schema próprio: o banco pode ser compartilhado com outros sistemas. */
+export const financas = pgSchema("financas");
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () =>
@@ -24,7 +26,7 @@ const updatedAt = () =>
 
 /* ---------- Autenticação (tabelas do Better Auth) ---------- */
 
-export const user = pgTable("user", {
+export const user = financas.table("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
@@ -34,7 +36,7 @@ export const user = pgTable("user", {
   updatedAt: updatedAt(),
 });
 
-export const session = pgTable(
+export const session = financas.table(
   "session",
   {
     id: text("id").primaryKey(),
@@ -51,7 +53,7 @@ export const session = pgTable(
   (t) => [index("session_user_id_idx").on(t.userId)],
 );
 
-export const account = pgTable(
+export const account = financas.table(
   "account",
   {
     id: text("id").primaryKey(),
@@ -73,7 +75,7 @@ export const account = pgTable(
   (t) => [index("account_user_id_idx").on(t.userId)],
 );
 
-export const verification = pgTable(
+export const verification = financas.table(
   "verification",
   {
     id: text("id").primaryKey(),
@@ -86,7 +88,7 @@ export const verification = pgTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
-export const rateLimit = pgTable("rate_limit", {
+export const rateLimit = financas.table("rate_limit", {
   id: text("id").primaryKey(),
   key: text("key").notNull().unique(),
   count: integer("count").notNull(),
@@ -95,9 +97,9 @@ export const rateLimit = pgTable("rate_limit", {
 
 /* ---------- Finanças ---------- */
 
-export const entryType = pgEnum("entry_type", ["expense", "income"]);
+export const entryType = financas.enum("entry_type", ["expense", "income"]);
 
-export const categories = pgTable(
+export const categories = financas.table(
   "categories",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -119,7 +121,7 @@ export const categories = pgTable(
   ],
 );
 
-export const transactions = pgTable(
+export const transactions = financas.table(
   "transactions",
   {
     id: uuid("id").primaryKey().defaultRandom(),

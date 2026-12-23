@@ -1,12 +1,12 @@
 {
-  "id": "03e17615-0116-40d0-aeaf-7d53535c824b",
+  "id": "5090f470-abd4-4384-8276-e2f23c26e359",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.account": {
+    "financas.account": {
       "name": "account",
-      "schema": "",
+      "schema": "financas",
       "columns": {
         "id": {
           "name": "id",
@@ -111,6 +111,7 @@
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
+          "schemaTo": "financas",
           "columnsFrom": [
             "user_id"
           ],
@@ -127,9 +128,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.categories": {
+    "financas.categories": {
       "name": "categories",
-      "schema": "",
+      "schema": "financas",
       "columns": {
         "id": {
           "name": "id",
@@ -147,7 +148,7 @@
         "type": {
           "name": "type",
           "type": "entry_type",
-          "typeSchema": "public",
+          "typeSchema": "financas",
           "primaryKey": false,
           "notNull": true
         },
@@ -212,6 +213,7 @@
           "name": "categories_user_id_user_id_fk",
           "tableFrom": "categories",
           "tableTo": "user",
+          "schemaTo": "financas",
           "columnsFrom": [
             "user_id"
           ],
@@ -238,9 +240,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.rate_limit": {
+    "financas.rate_limit": {
       "name": "rate_limit",
-      "schema": "",
+      "schema": "financas",
       "columns": {
         "id": {
           "name": "id",
@@ -283,9 +285,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.session": {
+    "financas.session": {
       "name": "session",
-      "schema": "",
+      "schema": "financas",
       "columns": {
         "id": {
           "name": "id",
@@ -360,6 +362,7 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
+          "schemaTo": "financas",
           "columnsFrom": [
             "user_id"
           ],
@@ -384,9 +387,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.transactions": {
+    "financas.transactions": {
       "name": "transactions",
-      "schema": "",
+      "schema": "financas",
       "columns": {
         "id": {
           "name": "id",
@@ -410,7 +413,7 @@
         "type": {
           "name": "type",
           "type": "entry_type",
-          "typeSchema": "public",
+          "typeSchema": "financas",
           "primaryKey": false,
           "notNull": true
         },
@@ -508,6 +511,7 @@
           "name": "transactions_user_id_user_id_fk",
           "tableFrom": "transactions",
           "tableTo": "user",
+          "schemaTo": "financas",
           "columnsFrom": [
             "user_id"
           ],
@@ -521,6 +525,7 @@
           "name": "transactions_category_owner_type_fk",
           "tableFrom": "transactions",
           "tableTo": "categories",
+          "schemaTo": "financas",
           "columnsFrom": [
             "category_id",
             "user_id",
@@ -541,18 +546,18 @@
       "checkConstraints": {
         "transactions_amount_positive": {
           "name": "transactions_amount_positive",
-          "value": "\"transactions\".\"amount_cents\" > 0"
+          "value": "\"financas\".\"transactions\".\"amount_cents\" > 0"
         },
         "transactions_installments_valid": {
           "name": "transactions_installments_valid",
-          "value": "(\"transactions\".\"installment_group_id\" is null and \"transactions\".\"installment_number\" is null and \"transactions\".\"installment_count\" is null)\n        or (\"transactions\".\"type\" = 'expense' and \"transactions\".\"installment_group_id\" is not null and \"transactions\".\"installment_number\" is not null\n          and \"transactions\".\"installment_count\" is not null and \"transactions\".\"installment_count\" >= 2\n          and \"transactions\".\"installment_number\" between 1 and \"transactions\".\"installment_count\")"
+          "value": "(\"financas\".\"transactions\".\"installment_group_id\" is null and \"financas\".\"transactions\".\"installment_number\" is null and \"financas\".\"transactions\".\"installment_count\" is null)\n        or (\"financas\".\"transactions\".\"type\" = 'expense' and \"financas\".\"transactions\".\"installment_group_id\" is not null and \"financas\".\"transactions\".\"installment_number\" is not null\n          and \"financas\".\"transactions\".\"installment_count\" is not null and \"financas\".\"transactions\".\"installment_count\" >= 2\n          and \"financas\".\"transactions\".\"installment_number\" between 1 and \"financas\".\"transactions\".\"installment_count\")"
         }
       },
       "isRLSEnabled": false
     },
-    "public.user": {
+    "financas.user": {
       "name": "user",
-      "schema": "",
+      "schema": "financas",
       "columns": {
         "id": {
           "name": "id",
@@ -616,9 +621,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.verification": {
+    "financas.verification": {
       "name": "verification",
-      "schema": "",
+      "schema": "financas",
       "columns": {
         "id": {
           "name": "id",
@@ -685,16 +690,18 @@
     }
   },
   "enums": {
-    "public.entry_type": {
+    "financas.entry_type": {
       "name": "entry_type",
-      "schema": "public",
+      "schema": "financas",
       "values": [
         "expense",
         "income"
       ]
     }
   },
-  "schemas": {},
+  "schemas": {
+    "financas": "financas"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},

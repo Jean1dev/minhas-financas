@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
+import { migrateOptions } from "../src/db/migrate-options";
 
 /** Recria um banco de testes do zero e aplica todas as migrations. */
 export async function resetDatabase(url: string) {
@@ -17,6 +18,6 @@ export async function resetDatabase(url: string) {
 
   const client = new Client({ connectionString: url });
   await client.connect();
-  await migrate(drizzle(client), { migrationsFolder: "drizzle" });
+  await migrate(drizzle(client), migrateOptions);
   await client.end();
 }
