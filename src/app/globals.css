@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f3f5f1;
+  --surface: #ffffff;
+  --sunken: #e9ede6;
+  --line: #d9dfd5;
+  --ink: #17231d;
+  --muted: #5a6860;
+  --brand: #14594a;
+  --brand-ink: #ffffff;
+  --income: #0f7a55;
+  --expense: #bd3b2c;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101613;
+    --surface: #18211c;
+    --sunken: #222d27;
+    --line: #2f3c35;
+    --ink: #e9efea;
+    --muted: #9dada3;
+    --brand: #7fd1b5;
+    --brand-ink: #0c231b;
+    --income: #6fd3a5;
+    --expense: #ff9180;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --font-sans: var(--font-figtree);
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
+  }
+  /* 16px evita o zoom automático do iPhone ao focar um campo. */
+  .field {
+    @apply h-12 w-full rounded-xl border border-line bg-bg px-3.5 text-base text-ink;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-muted;
+  }
+  .btn-primary,
+  .btn-quiet,
+  .btn-danger {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 font-semibold disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-brand text-brand-ink hover:opacity-90;
+  }
+  .btn-quiet {
+    @apply bg-sunken text-ink hover:bg-line;
+  }
+  .btn-danger {
+    @apply border border-expense text-expense hover:bg-sunken;
+  }
+  .icon-btn {
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-sunken hover:text-ink;
+  }
+}
+
+dialog.sheet {
+  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-surface p-5 text-ink;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+}
+dialog.sheet::backdrop {
+  background: rgb(8 16 12 / 0.55);
+}
+@media (min-width: 640px) {
+  dialog.sheet {
+    @apply m-auto max-w-md rounded-3xl p-6;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.sheet[open] {
+    animation: sheet-in 0.18s ease-out;
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+}

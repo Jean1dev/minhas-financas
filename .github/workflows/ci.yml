@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: financas
+          POSTGRES_PASSWORD: financas
+          POSTGRES_DB: financas
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U financas"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://financas:financas@localhost:5433/financas
+      BETTER_AUTH_SECRET: valor-usado-somente-no-ci-1234567890
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrations em banco vazio
+        run: pnpm db:migrate
+      - name: Schema sem migration pendente
+        run: |
+          pnpm db:generate
+          test -z "$(git status --porcelain drizzle)"
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
