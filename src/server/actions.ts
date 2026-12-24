@@ -2,18 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import * as apiTokens from "./api-tokens";
 import * as categories from "./categories";
 import { UserError } from "./errors";
 import { requireUser } from "./session";
 import * as transactions from "./transactions";
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+type Failure = { ok: false; error: string };
+export type ActionResult = { ok: true } | Failure;
 
 /** O usuário vem sempre da sessão; os dados recebidos são validados em cada função. */
-async function run(work: (userId: string) => Promise<unknown>): Promise<ActionResult> {
+async function runWithData<T>(work: (userId: string) => Promise<T>): Promise<{ ok: true; data: T } | Failure> {
   const user = await requireUser();
+  let data: T;
   try {
-    await work(user.id);
+    data = await work(user.id);
   } catch (error) {
     if (error instanceof UserError) return { ok: false, error: error.message };
     if (error instanceof z.ZodError) return { ok: false, error: error.issues[0].message };
@@ -21,7 +24,12 @@ async function run(work: (userId: string) => Promise<unknown>): Promise<ActionRe
     return { ok: false, error: "Não foi possível salvar. Tente novamente." };
   }
   revalidatePath("/", "layout");
-  return { ok: true };
+  return { ok: true, data };
+}
+
+async function run(work: (userId: string) => Promise<unknown>): Promise<ActionResult> {
+  const result = await runWithData(work);
+  return result.ok ? { ok: true } : result;
 }
 
 export async function createTransactionAction(input: z.input<typeof transactions.createTransactionSchema>) {
@@ -54,4 +62,13 @@ export async function updateCategoryAction(
 
 export async function setCategoryArchivedAction(id: string, archived: boolean) {
   return run((userId) => categories.setCategoryArchived(userId, id, z.boolean().parse(archived)));
+}
+
+/** Devolve o token, que só pode ser visto neste momento. */
+export async function createApiTokenAction(input: z.input<typeof apiTokens.createApiTokenSchema>) {
+  return runWithData((userId) => apiTokens.createApiToken(userId, input));
+}
+
+export async function revokeApiTokenAction(id: string) {
+  return run((userId) => apiTokens.revokeApiToken(userId, id));
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { categories, transactions, type EntryType } from "@/db/schema";
@@ -34,6 +34,22 @@ export const createTransactionSchema = z
   })
   .refine((t) => t.type === "expense" || t.installments === 1, "Só despesas podem ser parceladas.")
   .refine((t) => t.amountCents >= t.installments, "O valor é baixo demais para esse número de parcelas.");
+
+export const MAX_SYNC_ITEMS = 500;
+
+export const syncTransactionsSchema = z.object({
+  source: z.string().trim().min(1, "Informe a origem.").max(40, "Use até 40 caracteres na origem."),
+  items: z
+    .array(
+      z.object({
+        ...transactionFields,
+        externalId: z.string().trim().min(1, "Informe o externalId.").max(100, "Use até 100 caracteres no externalId."),
+      }),
+    )
+    .min(1, "Informe ao menos um lançamento.")
+    .max(MAX_SYNC_ITEMS, `O máximo é ${MAX_SYNC_ITEMS} lançamentos por vez.`)
+    .refine((items) => new Set(items.map((i) => i.externalId)).size === items.length, "Há externalId repetido."),
+});
 
 export const deleteScopeSchema = z.enum(["one", "following", "all"]);
 export type DeleteScope = z.infer<typeof deleteScopeSchema>;
@@ -105,6 +121,43 @@ export async function createTransaction(userId: string, input: z.input<typeof cr
       installmentCount: installments,
     })),
   );
+}
+
+/**
+ * Cria ou atualiza lançamentos vindos de outro sistema, identificados por origem e externalId.
+ * Um único INSERT: ou todos são gravados, ou nenhum. Nunca exclui.
+ */
+export async function syncTransactions(userId: string, input: z.input<typeof syncTransactionsSchema>) {
+  const { source, items } = syncTransactionsSchema.parse(input);
+
+  // Categorias arquivadas são aceitas, para arquivar uma no app não travar a sincronização.
+  const owned = await db
+    .select({ id: categories.id, type: categories.type })
+    .from(categories)
+    .where(and(eq(categories.userId, userId), inArray(categories.id, [...new Set(items.map((i) => i.categoryId))])));
+  const typeById = new Map(owned.map((category) => [category.id, category.type]));
+  const invalid = items.find((item) => typeById.get(item.categoryId) !== item.type);
+  if (invalid) throw new UserError(`Categoria inválida no lançamento ${invalid.externalId}.`);
+
+  const synced = ["type", "categoryId", "description", "amountCents", "date"] as const;
+  const excluded = (key: (typeof synced)[number]) => sql`excluded.${sql.identifier(transactions[key].name)}`;
+  const rows = await db
+    .insert(transactions)
+    .values(items.map((item) => ({ ...item, userId, externalSource: source })))
+    .onConflictDoUpdate({
+      target: [transactions.userId, transactions.externalSource, transactions.externalId],
+      set: { ...Object.fromEntries(synced.map((key) => [key, excluded(key)])), updatedAt: new Date() },
+      // Sem mudança, a linha não é tocada nem devolvida.
+      setWhere: sql.join(
+        synced.map((key) => sql`${transactions[key]} is distinct from ${excluded(key)}`),
+        sql` or `,
+      ),
+    })
+    // xmax = 0 somente em linhas recém-inseridas.
+    .returning({ created: sql<boolean>`xmax = 0` });
+
+  const created = rows.filter((row) => row.created).length;
+  return { created, updated: rows.length - created, unchanged: items.length - rows.length };
 }
 
 /** Altera somente o lançamento (ou a parcela) informado. */

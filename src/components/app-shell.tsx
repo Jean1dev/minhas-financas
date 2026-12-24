@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartPie, List, LogOut, Plus, Tags } from "lucide-react";
+import { ChartPie, List, LogOut, Plug, Plus, Tags } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/", text: "Início", icon: ChartPie },
   { href: "/lancamentos", text: "Lançamentos", icon: List },
   { href: "/categorias", text: "Categorias", icon: Tags },
+  { href: "/integracoes", text: "Integrações", icon: Plug },
 ];
 
 export function AppShell({
@@ -76,7 +77,7 @@ export function AppShell({
         <main className="mx-auto max-w-4xl px-4 pt-2 pb-32 md:px-8 md:py-8">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 grid h-[calc(4.25rem+env(safe-area-inset-bottom))] grid-cols-4 border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 grid h-[calc(4.25rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
         {LINKS.slice(0, 2).map(navLink)}
         <div className="flex items-center justify-center">
           <button
