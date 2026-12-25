@@ -95,6 +95,28 @@ export const rateLimit = financas.table("rate_limit", {
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
+/* ---------- Integrações ---------- */
+
+export const apiTokens = financas.table(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // Somente o hash é guardado: o token não pode ser recuperado do banco.
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Últimos caracteres do token, para a pessoa reconhecê-lo na lista. */
+    hint: text("hint").notNull(),
+    /** Nulo: sem validade. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("api_tokens_user_id_idx").on(t.userId)],
+);
+
 /* ---------- Finanças ---------- */
 
 export const entryType = financas.enum("entry_type", ["expense", "income"]);
@@ -136,12 +158,16 @@ export const transactions = financas.table(
     installmentGroupId: uuid("installment_group_id"),
     installmentNumber: integer("installment_number"),
     installmentCount: integer("installment_count"),
+    /** Origem e identificador do lançamento em outro sistema, para sincronizar sem duplicar. */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index("transactions_user_date_idx").on(t.userId, t.date),
     index("transactions_installment_group_idx").on(t.installmentGroupId),
+    unique("transactions_external_unique").on(t.userId, t.externalSource, t.externalId),
     // O banco garante que a categoria é do mesmo usuário e do mesmo tipo.
     foreignKey({
       name: "transactions_category_owner_type_fk",
@@ -149,6 +175,7 @@ export const transactions = financas.table(
       foreignColumns: [categories.id, categories.userId, categories.type],
     }),
     check("transactions_amount_positive", sql`${t.amountCents} > 0`),
+    check("transactions_external_valid", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     check(
       "transactions_installments_valid",
       sql`(${t.installmentGroupId} is null and ${t.installmentNumber} is null and ${t.installmentCount} is null)

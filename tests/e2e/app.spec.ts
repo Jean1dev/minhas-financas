@@ -17,7 +17,7 @@ async function newEntry(page: Page, entry: { type: "Despesa" | "Receita"; amount
   await expect(dialog).toBeHidden();
 }
 
-test("fluxo completo", async ({ page }, info) => {
+test("fluxo completo", async ({ page, request }, info) => {
   const email = `${info.project.name}@example.com`;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
@@ -65,11 +65,31 @@ test("fluxo completo", async ({ page }, info) => {
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("button", { name: /^Academia/ })).toBeVisible();
 
+  // Token: criado na tela, usado na API e revogado.
+  await page.getByRole("link", { name: "Integrações" }).click();
+  await page.getByRole("button", { name: "Novo token" }).click();
+  await page.getByLabel("Nome").fill("Bot do Discord com nome bem comprido 123");
+  await page.getByRole("button", { name: "Criar token" }).click();
+  const token = await page.getByTestId("new-token").innerText();
+  await page.getByRole("button", { name: "Concluir" }).click();
+  await expect(page.getByText("Nunca usado")).toBeVisible();
+  const callApi = () => request.get("/api/v1/categories", { headers: { Authorization: `Bearer ${token}` } });
+  const { categories } = await (await callApi()).json();
+  expect(categories.some((c: { name: string }) => c.name.startsWith("Academia"))).toBe(true);
+  await page.reload();
+  await expect(page.getByText("Último uso em")).toBeVisible();
+  expect(await page.content()).not.toContain(token);
+
   // Nenhuma tela pode rolar para os lados.
-  for (const path of ["/?mes=2027-01", "/lancamentos?mes=2027-01", "/categorias"]) {
+  for (const path of ["/?mes=2027-01", "/lancamentos?mes=2027-01", "/categorias", "/integracoes"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }
+
+  await page.getByRole("button", { name: "Revogar Bot do Discord" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revogar" }).click();
+  await expect(page.getByText("Nenhum token criado")).toBeVisible();
+  expect((await callApi()).status()).toBe(401);
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/login$/);

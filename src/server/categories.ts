@@ -15,11 +15,24 @@ const categoryFields = {
 export const createCategorySchema = z.object({ ...categoryFields, type: z.enum(["expense", "income"]) });
 export const updateCategorySchema = z.object(categoryFields);
 
+/** Evita duplicar se duas requisições chegarem juntas. */
+async function lockCategories(tx: Pick<typeof db, "execute">, userId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
+}
+
+const categoryColumns = {
+  id: categories.id,
+  type: categories.type,
+  name: categories.name,
+  icon: categories.icon,
+  color: categories.color,
+  archived: sql<boolean>`${categories.archivedAt} is not null`,
+};
+
 /** Copia as categorias padrão, somente se o usuário ainda não tiver nenhuma. */
 export async function ensureDefaultCategories(userId: string) {
   await db.transaction(async (tx) => {
-    // Evita duplicar se duas requisições chegarem juntas.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
+    await lockCategories(tx, userId);
     const existing = await tx
       .select({ id: categories.id })
       .from(categories)
@@ -36,14 +49,7 @@ export async function ensureDefaultCategories(userId: string) {
 
 function selectCategories(userId: string) {
   return db
-    .select({
-      id: categories.id,
-      type: categories.type,
-      name: categories.name,
-      icon: categories.icon,
-      color: categories.color,
-      archived: sql<boolean>`${categories.archivedAt} is not null`,
-    })
+    .select(categoryColumns)
     .from(categories)
     .where(eq(categories.userId, userId))
     .orderBy(asc(sql`lower(${categories.name})`));
@@ -63,6 +69,34 @@ export async function createCategory(userId: string, input: z.input<typeof creat
   const data = createCategorySchema.parse(input);
   const [row] = await db.insert(categories).values({ ...data, userId }).returning({ id: categories.id });
   return row.id;
+}
+
+/** Para integrações: devolve a categoria de mesmo tipo e nome, inclusive arquivada, ou cria uma. */
+export async function findOrCreateCategory(userId: string, input: z.input<typeof createCategorySchema>) {
+  const data = createCategorySchema.parse(input);
+  await ensureDefaultCategories(userId);
+  return db.transaction(async (tx) => {
+    await lockCategories(tx, userId);
+    const [existing] = await tx
+      .select(categoryColumns)
+      .from(categories)
+      .where(
+        and(
+          eq(categories.userId, userId),
+          eq(categories.type, data.type),
+          sql`lower(${categories.name}) = lower(${data.name})`,
+        ),
+      )
+      .orderBy(sql`${categories.archivedAt} is not null`, asc(categories.createdAt))
+      .limit(1);
+    if (existing) return { category: existing, created: false };
+
+    const [category] = await tx
+      .insert(categories)
+      .values({ ...data, userId })
+      .returning(categoryColumns);
+    return { category, created: true };
+  });
 }
 
 async function updateOwned(userId: string, id: string, values: Partial<typeof categories.$inferInsert>) {
